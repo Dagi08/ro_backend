@@ -16,10 +16,10 @@ python -m venv .venv
 pip install -r requirements.txt
 
 copy .env.example .env      # y completar los valores
-fastapi dev main.py          # o: py -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+fastapi dev main.py          # o: py -m uvicorn main:app --reload --host 0.0.0.0 --port 8003
 ```
 
-Documentación interactiva: `http://localhost:8000/docs`
+Documentación interactiva: `http://localhost:8003/docs`
 
 ## Configuración (`.env`)
 
