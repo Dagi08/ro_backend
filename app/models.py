@@ -70,10 +70,13 @@ class EvdpSolicitudDB(Base):
     monto_final_validado = Column("Monto_Final_Validado", String(255))
     estado_final = Column("Estado_Final", String(100))
     asociacion_riesgo_maf = Column("Asociacion_Riesgo_MAF", String(100))
-    plan_accion = Column("Plan_Accion", String(100))  # Código del plan de acción
+    plan_accion = Column("Plan_Accion", String(100))  # Código correlativo del plan de acción (PA-0001, PA-0002, ...)
     plan_descripcion = Column("Plan_Descripcion", Text)
     plan_responsable = Column("Plan_Responsable", String(200))
+    plan_area = Column("Plan_Area", String(150))
+    plan_unidad = Column("Plan_Unidad", String(150))
     plan_fecha_implementacion = Column("Plan_Fecha_Implementacion", String(20))
+    plan_estado = Column("Plan_Estado", String(50))  # Implementado | Pendiente | En Proceso | Vencido
 
     # Jefatura / Factor de riesgo
     jefe_nombre = Column("Jefe_Nombre", String(200))

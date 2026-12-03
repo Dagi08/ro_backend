@@ -49,10 +49,13 @@ class EVDPAnalysis(BaseModel):
     monto_final_validado:  Optional[str] = ""
     estado_final:          Optional[str] = ""
     asociacion_riesgo_maf: Optional[str] = ""
-    plan_accion:           Optional[str] = ""  # Código del plan de acción
+    plan_accion:           Optional[str] = ""  # Código correlativo del plan de acción (PA-0001, PA-0002, ...)
     plan_descripcion:      Optional[str] = ""
     plan_responsable:      Optional[str] = ""
+    plan_area:             Optional[str] = ""
+    plan_unidad:           Optional[str] = ""
     plan_fecha_implementacion: Optional[str] = ""
+    plan_estado:           Optional[str] = ""  # Implementado | Pendiente | En Proceso | Vencido
     
     # Textos Editables
     descripcion_corta:     Optional[str] = ""
@@ -140,7 +143,10 @@ def serialize_solicitud(s: EvdpSolicitudDB) -> dict:
         "plan_accion": s.plan_accion,
         "plan_descripcion": s.plan_descripcion,
         "plan_responsable": s.plan_responsable,
+        "plan_area": s.plan_area,
+        "plan_unidad": s.plan_unidad,
         "plan_fecha_implementacion": s.plan_fecha_implementacion,
+        "plan_estado": s.plan_estado,
         "jefe_nombre": s.jefe_nombre,
         "jefe_cargo": s.jefe_cargo,
         "factor_riesgo": s.factor_riesgo,
@@ -279,7 +285,9 @@ def add_analysis(
         required = [
             payload.tipo_evento_n1, payload.causas, payload.linea_negocio_n1,
             payload.macroproceso, payload.proceso, payload.tipo_perdida,
-            payload.plan_accion
+            payload.plan_accion, payload.plan_descripcion, payload.plan_responsable,
+            payload.plan_area, payload.plan_unidad, payload.plan_fecha_implementacion,
+            payload.plan_estado,
         ]
         if any(not x for x in required):
             raise HTTPException(status_code=400, detail="Faltan campos obligatorios para Evento de Pérdida")
@@ -321,7 +329,10 @@ def add_analysis(
     solicitud.plan_accion = payload.plan_accion or ""
     solicitud.plan_descripcion = payload.plan_descripcion or ""
     solicitud.plan_responsable = payload.plan_responsable or ""
+    solicitud.plan_area = payload.plan_area or ""
+    solicitud.plan_unidad = payload.plan_unidad or ""
     solicitud.plan_fecha_implementacion = payload.plan_fecha_implementacion or ""
+    solicitud.plan_estado = payload.plan_estado or ""
     
     if payload.descripcion_corta:
         solicitud.descripcion_corta = payload.descripcion_corta

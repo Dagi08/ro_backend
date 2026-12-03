@@ -7,7 +7,10 @@ TEXT_TYPE = "VARCHAR(MAX)" if DB_ENGINE == "mssql" else "TEXT"
 COLUMNS = {
     "Plan_Descripcion": TEXT_TYPE,
     "Plan_Responsable": "VARCHAR(200)",
+    "Plan_Area": "VARCHAR(150)",
+    "Plan_Unidad": "VARCHAR(150)",
     "Plan_Fecha_Implementacion": "VARCHAR(20)",
+    "Plan_Estado": "VARCHAR(50)",
 }
 
 
