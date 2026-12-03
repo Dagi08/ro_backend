@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+python-jose[cryptography]
+passlib[bcrypt]
+sqlalchemy
+python-dotenv
+loguru
+# pyodbc  # solo si DB_ENGINE=mssql

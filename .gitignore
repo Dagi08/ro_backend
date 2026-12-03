@@ -1,0 +1,27 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Entorno Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Base de datos local
+*.db
+*.db-shm
+*.db-wal
+
+# Datos generados en ejecución
+logs/
+uploads/*
+!uploads/.gitkeep
+data/events.csv
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
