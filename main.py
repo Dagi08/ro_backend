@@ -10,10 +10,11 @@ from app.routers import auth as auth_router
 from app.routers import evdp as evdp_router
 from app.routers import config as config_router
 from app.routers import usuarios as usuarios_router
-from app.database import init_db
+from migrate import run as migrate_db
 
-# Crear tablas si no existen (SQLite local)
-init_db()
+# Al arrancar: crea las tablas y columnas declaradas en app/models.py que falten en la BD
+# (nunca borra ni modifica columnas). Así, un campo nuevo no requiere correr scripts a mano.
+migrate_db()
 
 # Ensure uploads directory exists
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")

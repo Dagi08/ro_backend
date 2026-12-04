@@ -8,18 +8,38 @@ Funciona con **SQLite** en local o con **SQL Server** en el entorno corporativo.
 - Python 3.11+ (probado con 3.14)
 - Para SQL Server: *ODBC Driver 17 for SQL Server* y `pyodbc`
 
-## Puesta en marcha
+## Puesta en marcha (PC nueva)
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-
-copy .env.example .env      # y completar los valores
-fastapi dev main.py          # o: py -m uvicorn main:app --reload --host 0.0.0.0 --port 8003
+copy .env.example .env
 ```
 
-Documentación interactiva: `http://localhost:8003/docs`
+1. Completar el `.env` (ver tabla abajo). Mínimo: `JWT_SECRET_KEY` y `DEFAULT_PASSWORD`.
+2. Levantar el back:
+   ```bash
+   py -m uvicorn main:app --reload --host 0.0.0.0 --port 8003
+   ```
+   Al arrancar se crean solas las tablas y columnas que falten.
+3. **Solo si la base está vacía:** crear el primer usuario analista. Entra con la clave de `DEFAULT_PASSWORD` y el sistema le pide cambiarla.
+   ```bash
+   python create_admin.py correo@empresa.com "Nombre Apellido"
+   ```
+
+API: `http://localhost:8003` · Documentación: `http://localhost:8003/docs`
+
+## Campos nuevos en la base
+
+No hay que correr scripts. Para agregar un campo:
+
+1. Declararlo en `app/models.py`.
+2. Reiniciar el back (con `--reload` se reinicia solo al guardar el archivo).
+
+Al arrancar, el back agrega a la base las columnas que falten. Nunca borra ni modifica las existentes.
+
+> En **SQL Server**, el usuario de la conexión necesita permiso `ALTER` sobre las tablas. Si no lo tiene, un DBA puede ver qué falta con `python migrate.py --dry-run` y aplicarlo con `python migrate.py`.
 
 ## Configuración (`.env`)
 
@@ -48,21 +68,10 @@ app/
     evdp.py          /evdp  (registro, listado, detalle, adjuntos, análisis RO)
     usuarios.py      /usuarios
     config.py        /config (áreas)
-alter_table_*.py     Migraciones de columnas nuevas
+migrate.py           Crea tablas/columnas faltantes (se ejecuta al arrancar)
+create_admin.py      Crea el primer usuario RO en una base vacía
 main.py              App FastAPI
 ```
-
-## Migraciones
-
-`init_db()` crea las tablas si no existen, pero **no agrega columnas** a tablas existentes.
-Después de actualizar el código, ejecutar los scripts de migración. Cada uno omite las columnas que ya existan, así que se pueden correr más de una vez:
-
-```bash
-python alter_table_plan_accion.py
-python alter_table_analisis_ro.py
-```
-
-Con SQL Server, definir antes `DB_ENGINE=mssql` en el `.env`.
 
 ---
 
@@ -72,16 +81,21 @@ Con SQL Server, definir antes `DB_ENGINE=mssql` en el `.env`.
 
 #### Columnas nuevas en `RO_EVDP_SOLICITUDES`
 
-**Plan de acción** (`alter_table_plan_accion.py`)
+**Plan de acción**
 
 | Columna | Tipo | Campo API | Descripción |
 | --- | --- | --- | --- |
-| `Plan_Accion` *(ya existía)* | VARCHAR(100) | `plan_accion` | Ahora guarda el **código** del plan de acción |
+| `Plan_Accion` *(ya existía)* | VARCHAR(100) | `plan_accion` | Código correlativo del plan (`PA-0001`, `PA-0002`, …) |
 | `Plan_Descripcion` | VARCHAR(MAX) / TEXT | `plan_descripcion` | Descripción del plan |
 | `Plan_Responsable` | VARCHAR(200) | `plan_responsable` | Responsable del área |
+| `Plan_Area` | VARCHAR(150) | `plan_area` | Área responsable |
+| `Plan_Unidad` | VARCHAR(150) | `plan_unidad` | Unidad dentro del área |
 | `Plan_Fecha_Implementacion` | VARCHAR(20) | `plan_fecha_implementacion` | Fecha de implementación (`YYYY-MM-DD`) |
+| `Plan_Estado` | VARCHAR(50) | `plan_estado` | `Implementado` / `Pendiente` / `En Proceso` / `Vencido` |
 
-**Campos que el front enviaba y no se guardaban** (`alter_table_analisis_ro.py`)
+Para Evento de Pérdida, todos los campos del plan son obligatorios.
+
+**Campos que el front enviaba y no se guardaban**
 
 | Columna | Tipo | Campo API | Descripción |
 | --- | --- | --- | --- |

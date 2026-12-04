@@ -1,4 +1,4 @@
-fastapi
+fastapi[standard]   # incluye uvicorn, fastapi-cli (fastapi dev) y email-validator (EmailStr)
 uvicorn[standard]
 python-multipart
 pydantic
