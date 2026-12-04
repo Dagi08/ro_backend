@@ -1,3 +1,4 @@
+import io
 import os
 import base64
 from datetime import datetime
@@ -5,7 +6,8 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, extract
+from fastapi.responses import StreamingResponse
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
@@ -244,6 +246,147 @@ def list_all_events(db: Session = Depends(get_db), user: dict = Depends(require_
 def list_my_events(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
     solicitudes = db.query(EvdpSolicitudDB).filter(EvdpSolicitudDB.usuario == user.get("username")).order_by(EvdpSolicitudDB.fecha_registro.desc()).all()
     return [serialize_solicitud(s) for s in solicitudes]
+
+
+# ── Registro consolidado ──────────────────────────────────────────────
+# Nota: estas rutas deben ir ANTES de GET /{codigo}, si no "consolidado" se toma como código.
+CLASIFICACIONES = ("Evento de Pérdida", "Incidente")
+CONSOLIDADO_PAGE_SIZE = 20
+
+
+def _consolidado_query(
+    db: Session,
+    clasificacion: str,
+    mes: Optional[int] = None,
+    anio: Optional[int] = None,
+    tipo_evento_n1: Optional[str] = None,
+    tipo_evento_n2: Optional[str] = None,
+    estado: Optional[str] = None,
+):
+    """Registros ya clasificados por RO, filtrados y del más reciente al más antiguo.
+    Mes y año se aplican sobre la fecha de registro."""
+    q = db.query(EvdpSolicitudDB).filter(EvdpSolicitudDB.calificacion_ro == clasificacion)
+    if anio:
+        q = q.filter(extract("year", EvdpSolicitudDB.fecha_registro) == anio)
+    if mes:
+        q = q.filter(extract("month", EvdpSolicitudDB.fecha_registro) == mes)
+    if tipo_evento_n1:
+        q = q.filter(EvdpSolicitudDB.tipo_evento_n1 == tipo_evento_n1)
+    if tipo_evento_n2:
+        q = q.filter(EvdpSolicitudDB.tipo_evento_n2 == tipo_evento_n2)
+    if estado:
+        q = q.filter(EvdpSolicitudDB.estado_evento == estado)
+    return q.order_by(EvdpSolicitudDB.fecha_registro.desc(), EvdpSolicitudDB.id_solicitud.desc())
+
+
+def _validar_filtros(clasificacion: Optional[str], mes: Optional[int], estado: Optional[str]):
+    if clasificacion and clasificacion not in CLASIFICACIONES:
+        raise HTTPException(status_code=400, detail="Clasificación inválida")
+    if mes is not None and not 1 <= mes <= 12:
+        raise HTTPException(status_code=400, detail="Mes inválido (1-12)")
+    if estado and estado not in ("Abierto", "Cerrado"):
+        raise HTTPException(status_code=400, detail="Estado inválido (Abierto | Cerrado)")
+
+
+@router.get("/consolidado", summary="Registro consolidado paginado (RO)")
+def get_consolidado(
+    clasificacion: str,
+    page: int = 1,
+    mes: Optional[int] = None,
+    anio: Optional[int] = None,
+    tipo_evento_n1: Optional[str] = None,
+    tipo_evento_n2: Optional[str] = None,
+    estado: Optional[str] = None,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_admin),
+):
+    """Una página (20 registros) de una clasificación: 'Evento de Pérdida' o 'Incidente'."""
+    _validar_filtros(clasificacion, mes, estado)
+    q = _consolidado_query(db, clasificacion, mes, anio, tipo_evento_n1, tipo_evento_n2, estado)
+    total = q.count()
+    pages = max(1, -(-total // CONSOLIDADO_PAGE_SIZE))
+    page = min(max(1, page), pages)
+    items = q.offset((page - 1) * CONSOLIDADO_PAGE_SIZE).limit(CONSOLIDADO_PAGE_SIZE).all()
+    return {
+        "items": [serialize_solicitud(s) for s in items],
+        "total": total,
+        "page": page,
+        "pages": pages,
+        "page_size": CONSOLIDADO_PAGE_SIZE,
+    }
+
+
+_EXPORT_COLUMNS = [
+    ("Código", "codigo"), ("Fecha registro", "fecha_registro"),
+    ("Fecha ocurrencia", "fecha_ocurrencia"), ("Fecha descubrimiento", "fecha_deteccion"),
+    ("Reportado por", "nombre_completo"), ("Usuario", "usuario"),
+    ("Área", "area_unidad"), ("Unidad", "unidad"), ("Proceso afectado", "proceso_afectado"),
+    ("Descripción corta", "descripcion_corta"), ("Descripción", "descripcion"),
+    ("Clasificación", "calificacion_ro"),
+    ("Tipo evento N1", "tipo_evento_n1"), ("Tipo evento N2", "tipo_evento_n2"),
+    ("Línea negocio N1", "linea_negocio_n1"), ("Línea negocio N2", "linea_negocio_n2"),
+    ("Macroproceso", "macroproceso"), ("Proceso", "proceso"), ("Dueño del proceso", "dueno_proceso"),
+    ("Riesgo asociado (MAF)", "asociacion_riesgo_maf"), ("Factor de riesgo", "factor_riesgo"),
+    ("Tipo de pérdida", "tipo_perdida"), ("Causas", "causas"),
+    ("Observaciones incidente", "observaciones_incidente"),
+    ("Estado del evento", "estado_evento"),
+    ("Pérdida bruta (S/)", "mb_soles"), ("Recupero (S/)", "mr_soles"),
+    ("Otros gastos (S/)", "og_soles"), ("Pérdida neta (S/)", "neta_soles"),
+    ("Cta. contable", "cta_contable"), ("Fecha contable", "fecha_contable"),
+    ("Código riesgo", "codigo_riesgo"), ("Nivel de exposición", "nivel_exposicion"),
+    ("Plan de acción", "plan_accion"), ("Plan - responsable", "plan_responsable"),
+    ("Plan - área", "plan_area"), ("Plan - fecha implementación", "plan_fecha_implementacion"),
+    ("Plan - estado", "plan_estado"),
+    ("Analista RO", "analista_ro"), ("Fecha análisis", "fecha_analisis"),
+]
+
+
+@router.get("/consolidado/export", summary="Exportar registro consolidado a Excel (RO)")
+def export_consolidado(
+    clasificacion: Optional[str] = None,
+    mes: Optional[int] = None,
+    anio: Optional[int] = None,
+    tipo_evento_n1: Optional[str] = None,
+    tipo_evento_n2: Optional[str] = None,
+    estado: Optional[str] = None,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_admin),
+):
+    """Excel con los mismos filtros de la vista. Sin clasificación: una hoja por tipo de registro."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+
+    _validar_filtros(clasificacion, mes, estado)
+    clasificaciones = [clasificacion] if clasificacion else list(CLASIFICACIONES)
+
+    wb = Workbook()
+    wb.remove(wb.active)
+    header_fill = PatternFill("solid", fgColor="C8102E")
+    for clasif in clasificaciones:
+        ws = wb.create_sheet("Eventos de Pérdida" if clasif == "Evento de Pérdida" else "Incidentes")
+        ws.append([h for h, _ in _EXPORT_COLUMNS])
+        for cell in ws[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = header_fill
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+        for s in _consolidado_query(db, clasif, mes, anio, tipo_evento_n1, tipo_evento_n2, estado).all():
+            row = serialize_solicitud(s)
+            ws.append([row.get(k) or "" for _, k in _EXPORT_COLUMNS])
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+        for i, (header, _) in enumerate(_EXPORT_COLUMNS, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = max(14, min(45, len(header) + 4))
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = f"registro_consolidado_{datetime.now():%Y%m%d_%H%M}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{codigo}", summary="Detalle de un evento (Incluye adjuntos)")

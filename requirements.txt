@@ -7,4 +7,5 @@ passlib[bcrypt]
 sqlalchemy
 python-dotenv
 loguru
+openpyxl            # exportación a Excel (registro consolidado)
 # pyodbc  # solo si DB_ENGINE=mssql

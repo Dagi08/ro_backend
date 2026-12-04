@@ -77,6 +77,19 @@ main.py              App FastAPI
 
 ## Historial de cambios
 
+### Registro consolidado (RO)
+
+| Endpoint | Descripción |
+| --- | --- |
+| `GET /evdp/consolidado?clasificacion=...&page=N` | Página de 20 registros de `Evento de Pérdida` o `Incidente`. Devuelve `{items, total, page, pages, page_size}` |
+| `GET /evdp/consolidado/export` | Excel `.xlsx` con los mismos filtros. Sin `clasificacion`, genera una hoja por tipo |
+
+- Filtros opcionales: `mes` (1-12), `anio`, `tipo_evento_n1`, `tipo_evento_n2` y `estado` (`Abierto` / `Cerrado`).
+- Mes y año se aplican sobre la **fecha de registro**.
+- Orden: del más reciente al más antiguo.
+- Solo incluye registros ya clasificados por RO. Solo el rol RO puede usarlo (403 para Usuario).
+- Nueva dependencia: `openpyxl`.
+
 ### Análisis RO — Evento de Pérdida
 
 #### Columnas nuevas en `RO_EVDP_SOLICITUDES`
