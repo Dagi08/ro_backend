@@ -21,6 +21,7 @@ class EVDPCreate(BaseModel):
     fecha_deteccion:   str
     area_unidad:       str
     unidad:            Optional[str] = ""
+    macroproceso_afectado: str
     proceso_afectado:  str
     lugar:             Optional[str] = ""
     descripcion_corta: str
@@ -116,6 +117,7 @@ def serialize_solicitud(s: EvdpSolicitudDB) -> dict:
         "cta_contable": s.cta_contable,
         "area_unidad": s.area_unidad,
         "unidad": s.unidad,
+        "macroproceso_afectado": s.macroproceso_afectado,
         "proceso_afectado": s.proceso_afectado,
         "lugar": s.lugar,
         "descripcion_corta": s.descripcion_corta,
@@ -192,6 +194,7 @@ def create_event(payload: EVDPCreate, db: Session = Depends(get_db), user: dict 
         fecha_deteccion=payload.fecha_deteccion,
         area_unidad=payload.area_unidad,
         unidad=payload.unidad or "",
+        macroproceso_afectado=payload.macroproceso_afectado,
         proceso_afectado=payload.proceso_afectado,
         lugar=payload.lugar or "",
         descripcion_corta=payload.descripcion_corta,
@@ -320,7 +323,8 @@ _EXPORT_COLUMNS = [
     ("Código", "codigo"), ("Fecha registro", "fecha_registro"),
     ("Fecha ocurrencia", "fecha_ocurrencia"), ("Fecha descubrimiento", "fecha_deteccion"),
     ("Reportado por", "nombre_completo"), ("Usuario", "usuario"),
-    ("Área", "area_unidad"), ("Unidad", "unidad"), ("Proceso afectado", "proceso_afectado"),
+    ("Área", "area_unidad"), ("Unidad", "unidad"),
+    ("Macroproceso afectado", "macroproceso_afectado"), ("Proceso afectado", "proceso_afectado"),
     ("Descripción corta", "descripcion_corta"), ("Descripción", "descripcion"),
     ("Clasificación", "calificacion_ro"),
     ("Tipo evento N1", "tipo_evento_n1"), ("Tipo evento N2", "tipo_evento_n2"),

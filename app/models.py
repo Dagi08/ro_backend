@@ -33,6 +33,7 @@ class EvdpSolicitudDB(Base):
     fecha_deteccion = Column("Fecha_Deteccion", String(20))
     area_unidad = Column("Area_Unidad", String(100))
     unidad = Column("Unidad", String(100))
+    macroproceso_afectado = Column("Macroproceso_Afectado", String(255))
     proceso_afectado = Column("Proceso_Afectado", String(255))
     lugar = Column("Lugar", String(200))
     
