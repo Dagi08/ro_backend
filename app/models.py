@@ -43,7 +43,7 @@ class EvdpSolicitudDB(Base):
     tipo_afectacion = Column("Tipo_Afectacion", String(255))
     
     # Sección 3
-    impacto_economico = Column("Impacto_Economico", String(10))
+    impacto_economico = Column("Impacto_Economico", String(30))
     monto_estimado = Column("Monto_Estimado", String(500))
     tipo_impacto = Column("Tipo_Impacto", String(100))
     
