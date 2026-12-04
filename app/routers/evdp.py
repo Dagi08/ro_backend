@@ -33,6 +33,7 @@ class EVDPCreate(BaseModel):
     adjuntos_nota:     Optional[str] = ""
 
 class EVDPAnalysis(BaseModel):
+    draft:                 Optional[bool] = False  # True = autoguardado parcial, no exige campos obligatorios
     calificacion_ro:       str
     fecha_ocurrencia:      Optional[str] = ""
     fecha_deteccion:       Optional[str] = ""
@@ -266,9 +267,13 @@ def _consolidado_query(
     tipo_evento_n2: Optional[str] = None,
     estado: Optional[str] = None,
 ):
-    """Registros ya clasificados por RO, filtrados y del más reciente al más antiguo.
-    Mes y año se aplican sobre la fecha de registro."""
-    q = db.query(EvdpSolicitudDB).filter(EvdpSolicitudDB.calificacion_ro == clasificacion)
+    """Registros ya clasificados y FINALIZADOS por RO, filtrados y del más reciente al más antiguo.
+    Excluye los que siguen en borrador ("En Proceso"): con el autoguardado, Calificacion_RO
+    ya no implica que el análisis esté terminado. Mes y año se aplican sobre la fecha de registro."""
+    q = db.query(EvdpSolicitudDB).filter(
+        EvdpSolicitudDB.calificacion_ro == clasificacion,
+        EvdpSolicitudDB.estado_revision == "Finalizado",
+    )
     if anio:
         q = q.filter(extract("year", EvdpSolicitudDB.fecha_registro) == anio)
     if mes:
@@ -428,7 +433,7 @@ def add_analysis(
     if not solicitud:
         raise HTTPException(status_code=404, detail="Evento no encontrado")
 
-    if payload.calificacion_ro == "Evento de Pérdida":
+    if not payload.draft and payload.calificacion_ro == "Evento de Pérdida":
         required = [
             payload.tipo_evento_n1, payload.causas, payload.linea_negocio_n1,
             payload.macroproceso, payload.proceso, payload.tipo_perdida,
@@ -450,15 +455,20 @@ def add_analysis(
     if payload.cta_contable is not None:
         solicitud.cta_contable = payload.cta_contable
 
-    if solicitud.codigo.startswith("SOL-"):
+    if not payload.draft and solicitud.codigo.startswith("SOL-"):
         new_prefix = "INC" if payload.calificacion_ro == "Incidente" else "EVP"
         new_codigo = solicitud.codigo.replace("SOL-", f"{new_prefix}-")
-        
+
         # Update references in attachments before changing the primary record
         db.query(EvdpAdjuntoDB).filter(EvdpAdjuntoDB.codigo_solicitud == solicitud.codigo).update({"codigo_solicitud": new_codigo})
         solicitud.codigo = new_codigo
 
-    solicitud.estado_revision = "Finalizado"
+    if payload.draft:
+        # Autoguardado parcial: nunca retrocede un caso ya Finalizado a "En Proceso"
+        if solicitud.estado_revision != "Finalizado":
+            solicitud.estado_revision = "En Proceso"
+    else:
+        solicitud.estado_revision = "Finalizado"
     solicitud.calificacion_ro = payload.calificacion_ro
     solicitud.observaciones_incidente = payload.observaciones_incidente or ""
     solicitud.tipo_evento_n1 = payload.tipo_evento_n1 or ""
@@ -523,7 +533,8 @@ def add_analysis(
     solicitud.fecha_analisis = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     db.commit()
-    return {"message": "Análisis RO guardado correctamente", "codigo": solicitud.codigo}
+    msg = "Borrador guardado" if payload.draft else "Análisis RO guardado correctamente"
+    return {"message": msg, "codigo": solicitud.codigo, "estado_revision": solicitud.estado_revision}
 
 
 @router.get("/stats/summary", summary="Resumen estadístico")
