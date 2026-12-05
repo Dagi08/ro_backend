@@ -37,7 +37,7 @@ No hay que correr scripts. Para agregar un campo:
 1. Declararlo en `app/models.py`.
 2. Reiniciar el back (con `--reload` se reinicia solo al guardar el archivo).
 
-Al arrancar, el back agrega a la base las columnas que falten. Nunca borra ni modifica las existentes.
+Al arrancar, el back agrega a la base las columnas que falten. Si en `models.py` se agranda un texto (ej. `String(10)` → `String(30)`), en SQL Server también amplía la columna. Nunca borra columnas, ni las achica ni les cambia el tipo.
 
 > En **SQL Server**, el usuario de la conexión necesita permiso `ALTER` sobre las tablas. Si no lo tiene, un DBA puede ver qué falta con `python migrate.py --dry-run` y aplicarlo con `python migrate.py`.
 
@@ -76,6 +76,10 @@ main.py              App FastAPI
 ---
 
 ## Historial de cambios
+
+### Dashboard — resumen (`GET /evdp/stats/summary`)
+
+Cuenta por `Estado_Revision`: **Pendientes** = `Pendiente`, **En Análisis** = `En Proceso` (borrador autoguardado), **Casos Cerrados** = `Finalizado`. Antes usaba `estado_final`, que nunca se llena, y los cerrados salían siempre en 0.
 
 ### Registro consolidado (RO)
 
@@ -145,5 +149,4 @@ Para Evento de Pérdida, todos los campos del plan son obligatorios.
 ### Pendientes conocidos
 
 - `monto_final_validado` y `estado_final` no tienen campo en el front: se guardan vacíos en cada análisis.
-- `GET /evdp/stats/summary` cuenta como "cerrados" los registros con `estado_final = "Cerrado"`, que nunca se llena. Debería usar `estado_evento`.
 - El prefijo del código solo cambia si empieza con `SOL-`: reclasificar un `INC-` como Evento de Pérdida lo deja como `INC-`.

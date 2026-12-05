@@ -543,14 +543,16 @@ def get_stats(db: Session = Depends(get_db), user: dict = Depends(get_current_us
     if user.get("role") not in ("admin", "RO", "Administrador RO"):
         q = q.filter(EvdpSolicitudDB.usuario == user.get("username"))
         
+    # Según Estado_Revision: Pendiente → sin tocar por RO, En Proceso → borrador
+    # del análisis (autoguardado), Finalizado → análisis RO terminado.
     total = q.count()
     pendientes = q.filter(EvdpSolicitudDB.estado_revision == "Pendiente").count()
-    cerrados = q.filter(EvdpSolicitudDB.estado_final == "Cerrado").count()
-    en_analisis = total - pendientes - cerrados
-    
+    en_analisis = q.filter(EvdpSolicitudDB.estado_revision == "En Proceso").count()
+    cerrados = q.filter(EvdpSolicitudDB.estado_revision == "Finalizado").count()
+
     return {
-        "total": total, 
-        "pendientes": pendientes, 
-        "cerrados": cerrados, 
-        "en_analisis": max(0, en_analisis)
+        "total": total,
+        "pendientes": pendientes,
+        "cerrados": cerrados,
+        "en_analisis": en_analisis,
     }
